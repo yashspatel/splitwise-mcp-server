@@ -15,14 +15,15 @@ def user(id: int, first: str, last: str) -> dict[str, Any]:
     return {"id": id, "first_name": first, "last_name": last, "email": f"u{id}@example.com"}
 
 
-ME = user(1, "Alex", "Reed") | {"default_currency": "EUR"}
+ME = user(1, "Yuna", "Reed") | {"default_currency": "EUR"}
 MIA, TOM_B, TOM_H, ANA = (
     user(2, "Mia", "Stone"),
     user(3, "Tom", "Baker"),
     user(4, "Tom", "Hill"),
     user(5, "Ána", "Silva"),
 )
-USERS = {person["id"]: person for person in (ME, MIA, TOM_B, TOM_H, ANA)}
+RIYA, HARSH, SARA = user(6, "Riya", "Nair"), user(7, "Harsh", "Mehta"), user(8, "Sara", "Lopez")
+USERS = {p["id"]: p for p in (ME, MIA, TOM_B, TOM_H, ANA, RIYA, HARSH, SARA)}
 
 
 def expense(id: int, description: str, cost: str, day: str, shares: dict, **extra: Any) -> dict:
@@ -55,11 +56,13 @@ class FakeSplitwise:
             TOM_B | {"balance": [{"amount": "-12.5", "currency_code": "EUR"}]},
             TOM_H | {"balance": []},
             ANA | {"balance": [{"amount": "0.0", "currency_code": "EUR"}]},
+            *(person | {"balance": []} for person in (RIYA, HARSH, SARA)),
         ]
         self.groups = [
             {"id": 0, "name": "Non-group expenses", "members": [ME]},
             {"id": 10, "name": "Lisbon trip", "members": [ME, MIA, TOM_B]},
             {"id": 11, "name": "Flat 12", "members": [ME, MIA, ANA]},
+            {"id": 12, "name": "Apartment 5", "members": [ME, RIYA, HARSH, SARA]},
         ]
         food = {"category": {"id": 2, "name": "Food"}}
         self.expenses = [

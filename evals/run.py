@@ -46,7 +46,8 @@ def run_case(case: Case, model: str) -> dict:
     }
     started = time.monotonic()
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
-        shutil.copy(HERE / "note.png", folder)
+        for note in HERE.glob("*.png"):
+            shutil.copy(note, folder)
         path = Path(folder, "mcp.json")
         path.write_text(json.dumps(config))
         command = [shutil.which("claude") or "claude", "-p", "--model", model]

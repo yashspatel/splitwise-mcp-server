@@ -5,16 +5,16 @@
 <h1 align="center">Splitwise MCP Server</h1>
 
 <p align="center">
-  <b>Turn a messy note of shared costs into Splitwise expenses.</b><br>
-  Send a photo or a message to Claude, or another AI app that supports MCP.<br>
-  It works out who owes what. You see every detail in a dialog, then approve or decline.
+  <b>Turn a month of shared bills into Splitwise entries.</b><br>
+  Give your AI app a photo of your note and tell it whose initials are whose.<br>
+  It works out every share. You check one dialog, then save or decline.
 </p>
 
 <p align="center">
   <a href="https://github.com/yashspatel/splitwise-mcp-server/actions/workflows/ci.yml"><img alt="CI status" src="https://github.com/yashspatel/splitwise-mcp-server/actions/workflows/ci.yml/badge.svg"></a>
-  <img alt="Python 3.11 or later" src="https://img.shields.io/badge/python-3.11%2B-20243a?style=flat-square">
-  <img alt="Works over STDIO and HTTP" src="https://img.shields.io/badge/MCP-STDIO%20%7C%20HTTP-c2452a?style=flat-square">
-  <img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-20243a?style=flat-square">
+  <img alt="Python 3.11 or later" src="https://img.shields.io/badge/python-3.11%2B-222225?style=flat-square">
+  <img alt="Works over STDIO and HTTP" src="https://img.shields.io/badge/MCP-STDIO%20%7C%20HTTP-b8431c?style=flat-square">
+  <img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-222225?style=flat-square">
 </p>
 
 <p align="center">
@@ -28,33 +28,42 @@
 </p>
 
 <p align="center">
-  <img src="docs/demo.gif" width="100%" alt="A photo of a handwritten June note is sent to an AI app. It previews six expenses. A dialog lists every expense and each person's share, with the options Decline and Save. After Save, the expenses and balances appear in Splitwise.">
+  <img src="docs/demo.gif" width="100%" alt="A handwritten note lists 12 bills with initials for who shares each one and who paid. The user explains the initials, the AI app works out each line, a dialog shows all 12 expenses with every share and the options Decline and Save, and the expenses and balances appear in Splitwise.">
   <br>
   <sub>An illustration with invented people and amounts. Your AI app will look different.</sub>
 </p>
 
 ## Why you might need it
 
-I kept a month of shared costs in a handwritten note. Some items were for everyone, and others
-belonged only to certain people. Typing that into Splitwise means working out each share by hand, one
-expense at a time.
+For one coffee, the Splitwise app is quicker. This is for the long list.
 
-So I took a photo, gave it to an AI model with this server connected, and let it do the thinking: read the
-note, work out who owes what, and put each amount where it belongs.
+I kept a month of shared bills in a note, like this:
 
-| What the note says | What has to be worked out |
-| --- | --- |
-| Groceries 47.30 - me 20, Mia 15.30, Ana 12 | Three different shares that must add up |
-| Cleaning stuff 15.60 - only Mia + Ana | You paid, but none of it is yours |
-| Internet 30, Ana paid - me half, rest Mia + Ana | Someone else paid: 15.00, 7.50 and 7.50 |
-| ~~Cinema 24 - me + Mia~~ | Crossed out, so leave it out |
+```text
+Italian Restaurant: $367 (R, Y, H) - H
+Groceries: $579 (Y, S, H) - Y
+Uber to airport: $64.50 (R, Y) - R
+Pharmacy: $38.20 (S) - Y
+...
+```
+
+The brackets show who shares a bill, and the last letter is who paid. The people change on almost every line, so
+entering it by hand means picking the payer, picking the people and checking the split, again and again.
+
+Instead, I gave a photo of the note to an AI model with this server connected, and let it do the thinking.
+
+| You | The AI model | This server |
+| --- | --- | --- |
+| Send the note and say whose initials are whose | Reads each line: what, how much, who shares, who paid | Matches the names and splits every bill to the cent |
+| Check the dialog, then save or decline | Asks you about anything unclear | Saves exactly what you approved, once |
+
+Handwritten or typed, both work, and you can use your own way of writing it. Just explain it in the chat.
 
 **It helps when you**
 
-- **share a flat** and settle up from a note, a list or a pile of receipts
-- **travel with friends** and add everything at the end of the trip
-- **split a supermarket receipt** where some items are only for one person
-- **want a quick answer**, such as who you owe or what you spent last month
+- **share a flat** and settle up once a month
+- **travel as a group** where not everyone joins everything
+- **have a backlog** of bills that nobody has entered yet
 
 ## Highlights
 
@@ -62,7 +71,7 @@ note, work out who owes what, and put each amount where it belongs.
   <tr><td nowrap>📝 <b>Whole notes at once</b></td><td>Up to 50 expenses in one preview, with one approval.</td></tr>
   <tr><td nowrap>✋ <b>A person approves</b></td><td>In apps that support it, the server asks you directly. The AI can't answer for you.</td></tr>
   <tr><td nowrap>🧮 <b>Exact to the cent</b></td><td>Code does the arithmetic, not the AI. Shares that don't add up are refused.</td></tr>
-  <tr><td nowrap>🙋 <b>No guessing</b></td><td>Two friends called Tom? It asks which one.</td></tr>
+  <tr><td nowrap>🙋 <b>No guessing</b></td><td>If a name fits two friends, it asks which one.</td></tr>
   <tr><td nowrap>🔑 <b>Your own key</b></td><td>It runs on your computer with your Splitwise API key. There is no shared server.</td></tr>
 </table>
 
@@ -168,21 +177,21 @@ Ask: **"Who am I on Splitwise?"** If you see your name, it works.
 <table>
   <tr>
     <td width="50%" valign="top">
-      <img src="docs/images/balances.png" width="100%" alt="Asking for friends and balances: Mia owes 48 euros, Tom owes 36, and you owe Ana 12.50"><br>
+      <img src="docs/images/balances.png" width="100%" alt="Asking who owes whom: you owe Riya 63.80, Harsh owes you 23.72 and Sara owes you 223.20"><br>
       <sub><b>Balances:</b> see who owes whom.</sub>
     </td>
     <td width="50%" valign="top">
-      <img src="docs/images/expenses.png" width="100%" alt="Asking what was spent on a trip: dinner, museum tickets and groceries with dates and amounts"><br>
+      <img src="docs/images/expenses.png" width="100%" alt="Asking for the biggest bills in November: groceries 579, Italian restaurant 367 and Costco 248.40"><br>
       <sub><b>Expenses:</b> look them up by group or date.</sub>
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <img src="docs/images/uneven.png" width="100%" alt="Splitting rent of 1200 euros by 50, 30 and 20 percent into 600, 360 and 240 euros"><br>
-      <sub><b>Uneven splits:</b> use percentages or exact amounts.</sub>
+      <img src="docs/images/uneven.png" width="100%" alt="Splitting a 248.40 Costco receipt by item: 150 for you, 60 for Riya and 38.40 for Sara"><br>
+      <sub><b>Mixed receipts:</b> say what belongs to whom.</sub>
     </td>
     <td width="50%" valign="top">
-      <img src="docs/images/summary.png" width="100%" alt="Asking what was spent on the flat in June: your share is 86 euros of 234.90 in total, over 6 expenses"><br>
+      <img src="docs/images/summary.png" width="100%" alt="Asking what you spent in November: your share is 609.08 of 1,888.45 in total, over 12 expenses"><br>
       <sub><b>Spending:</b> exact totals, without settling payments.</sub>
     </td>
   </tr>
@@ -190,9 +199,9 @@ Ask: **"Who am I on Splitwise?"** If you see your name, it works.
 
 **More to try**
 
-- "Here is a photo of my note. Put it all into Flat 12"
-- "I paid 41.50 at the supermarket. 12.50 is Mia's, 9 is Ana's and the rest is mine"
-- "The hotel was 200 EUR. I paid 150 and Mia paid 50. Split it equally"
+- "Here is my note for November. R is Riya, H is Harsh, S is Sara and Y is me. The letter after the last dash is who paid. Add it all to Apartment 5"
+- "Same note, but Riya wasn't at the Italian restaurant"
+- "The hotel was 800. I paid 600 and Harsh paid 200. Split it between all four of us"
 - "Show my last 10 expenses"
 
 Reading photos is done by your AI app, so it needs a model that can see images.
@@ -254,24 +263,25 @@ Add these next to your key, in `env` or `.env`.
 
 ## Does it get it right?
 
-I gave real models 13 tasks against a fake Splitwise, 3 times each, and checked what was saved, not how the
+I gave real models 14 tasks against a fake Splitwise, 3 times each, and checked what was saved, not how the
 answer sounded.
 
-| Model | Runs passed | The handwritten month |
+| Model | Runs passed | The 12-line note with initials |
 | --- | --- | --- |
-| Claude Sonnet 5.6 | [39 of 39](evals/results/claude-sonnet-5-6.md) | 3 of 3 |
-| Claude Haiku 5.5 | [37 of 39](evals/results/claude-haiku-5-5.md) | 3 of 3 |
+| Claude Sonnet 5.6 | [42 of 42](evals/results/claude-sonnet-5-6.md) | 3 of 3 |
+| Claude Haiku 5.5 | [40 of 42](evals/results/claude-haiku-5-5.md) | 3 of 3 |
 
-In the two failed runs, Haiku had the split right but asked again instead of saving. No run saved a wrong amount or charged the wrong person.
+In the two failed runs, Haiku had the split right but asked again instead of saving. No run saved a wrong amount or
+charged the wrong person.
 
 <table>
   <tr>
     <td width="50%" valign="top">
-      <img src="evals/note.png" width="100%" alt="The test note: seven dated costs in a handwriting font, one of them crossed out"><br>
-      <sub>The test note, drawn with a handwriting font.</sub>
+      <img src="evals/initials.png" width="100%" alt="The test note: 12 bills in a handwriting font, each with initials for who shares it and who paid"><br>
+      <sub>One of the two test notes, drawn with a handwriting font.</sub>
     </td>
     <td width="50%" valign="top">
-      <b>The tasks also try to break it</b>
+      <b>Other tasks try to break it</b>
       <ul>
         <li>Two friends with the same first name</li>
         <li>Shares that don't add up</li>
@@ -283,7 +293,7 @@ In the two failed runs, Haiku had the split right but asked again instead of sav
   </tr>
 </table>
 
-These are small tests with one neat note. Real handwriting is harder to read, so always check the preview.
+These are small tests with neat notes. Real handwriting is harder to read, so always check the preview.
 During the tests nobody was asked to approve, so they show the model's own judgement.
 
 <details>

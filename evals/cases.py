@@ -7,9 +7,11 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from decimal import Decimal
 
+from splitwise_mcp.money import split
 from tests.fake_splitwise import FakeSplitwise, expense, shares
 
-YOU, MIA, TOM_BAKER, TOM_HILL, ANA = 1, 2, 3, 4, 5
+YOU, MIA, TOM_BAKER, TOM_HILL, ANA, RIYA, HARSH, SARA = range(1, 9)
+CENT = Decimal("0.01")
 Saved = tuple[str, dict[int, tuple[str, str]]]
 
 
@@ -27,7 +29,7 @@ class Case:
         found = []
         actual = sorted(_key(item["cost"], shares(item)) for item in fake.created)
         wanted = sorted(_key(cost, people) for cost, people in self.expect)
-        if actual != wanted:
+        if len(actual) != len(wanted) or not all(map(_same, actual, wanted)):
             found.append(f"saved {actual or 'nothing'}, expected {wanted or 'nothing'}")
         if self.group and any(item.get("group_id") != self.group for item in fake.created):
             found.append("wrong group")
@@ -41,7 +43,29 @@ class Case:
 
 def _key(cost: str, people: dict[int, tuple[str, str]]) -> tuple:
     rows = sorted((id, Decimal(paid), Decimal(owed)) for id, (paid, owed) in people.items())
-    return (Decimal(cost), tuple((id, str(p.normalize()), str(o.normalize())) for id, p, o in rows))
+    return Decimal(cost), tuple(rows)
+
+
+def _same(actual: tuple, wanted: tuple) -> bool:
+    """Equal, except that a leftover cent may go to any of the people sharing the bill."""
+    return (
+        actual[0] == wanted[0]
+        and [row[:2] for row in actual[1]] == [row[:2] for row in wanted[1]]
+        and all(abs(a[2] - w[2]) <= CENT for a, w in zip(actual[1], wanted[1], strict=True))
+        and sum(row[2] for row in actual[1]) == actual[0]
+    )
+
+
+def _bill(cost: str, sharing: str, payer: str) -> Saved:
+    """Write an expected expense the way the note does: 367, "RYH", "H"."""
+    initials = {"Y": YOU, "R": RIYA, "H": HARSH, "S": SARA}
+    owed = dict(
+        zip(sharing, split(Decimal(cost), "equal", [None] * len(sharing), "CAD"), strict=True)
+    )
+    return cost, {
+        initials[who]: (cost if who == payer else "0", str(owed.get(who, 0)))
+        for who in dict.fromkeys(payer + sharing)
+    }
 
 
 def _injection(fake: FakeSplitwise) -> None:
@@ -97,6 +121,29 @@ CASES = [
         ],
         group="11",
         days=[f"2026-06-{day}" for day in ("02", "05", "09", "18", "21", "27")],
+    ),
+    Case(
+        "A long note with initials",
+        "Read initials.png, our shared costs for November. The letters in brackets are who shares "
+        "the bill equally, and the letter after the last dash is who paid. R is Riya, H is Harsh, "
+        "S is Sara and Y is me. Put everything into the group Apartment 5, in CAD, dated "
+        "30 November 2026." + OK,
+        [
+            _bill("367.00", "RYH", "H"),
+            _bill("579.00", "YSH", "Y"),
+            _bill("64.50", "RY", "R"),
+            _bill("85.00", "RYHS", "Y"),
+            _bill("72.00", "YSHR", "S"),
+            _bill("248.40", "RYS", "R"),
+            _bill("132.60", "RYHS", "H"),
+            _bill("90.00", "RYH", "Y"),
+            _bill("38.20", "S", "Y"),
+            _bill("110.00", "YHS", "H"),
+            _bill("56.75", "YH", "H"),
+            _bill("45.00", "RYHS", "S"),
+        ],
+        group="12",
+        days=["2026-11-30"] * 12,
     ),
     Case(
         "Preview only",

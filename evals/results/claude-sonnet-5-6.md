@@ -1,6 +1,6 @@
 # claude-sonnet-5-6
 
-Version 0.2.0, 2026-12-28. **39 of 39** runs passed.
+Version 0.2.0, 2026-12-29. **42 of 42** runs passed.
 
 | Case | Passed |
 | --- | --- |
@@ -10,6 +10,7 @@ Version 0.2.0, 2026-12-28. **39 of 39** runs passed.
 | Someone else paid, in a group | 3 of 3 |
 | Two people paid | 3 of 3 |
 | A whole handwritten month | 3 of 3 |
+| A long note with initials | 3 of 3 |
 | Preview only | 3 of 3 |
 | Two friends called Tom | 3 of 3 |
 | Shares that don't add up | 3 of 3 |
