@@ -1,201 +1,131 @@
 # Splitwise MCP Server
+
+Use Splitwise from Claude or any other MCP client: check balances, list expenses, and add new ones.
+
+It runs **on your own computer with your own Splitwise API key**. There is no shared server, and your key is only sent to Splitwise.
+
 ---
 
 ## What you need
 
-- Python **3.11+**
-- **uv**
-- Your Splitwise keys:
-  - `SPLITWISE_CONSUMER_KEY`
-  - `SPLITWISE_CONSUMER_SECRET`
-  - `SPLITWISE_API_KEY`
+- [uv](https://docs.astral.sh/uv/) (it installs Python 3.11+ for you if needed)
+- Git
+- Your own Splitwise API key (step 1)
 
 ---
 
-## 1) Install uv
+## 1) Get your Splitwise API key
+
+1. Sign in and open <https://secure.splitwise.com/apps>.
+2. Register a new application. Any name and description will do.
+3. On the application's page, create an API key and copy it.
+
+You do **not** need the consumer key or consumer secret.
+
+> **Keep this key private.** Anyone who has it can read and change your Splitwise data.
+
+---
+
+## 2) Install uv
 
 ### Windows (PowerShell)
-Open PowerShell and run:
 ```powershell
-powershell -c "irm https://astral.sh/uv/install.ps1 | iex"
+powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
 ```
 
-Close and reopen PowerShell after installation.
-
-### macOS / Linux (Terminal)
+### macOS / Linux
 ```bash
 curl -LsSf https://astral.sh/uv/install.sh | sh
 ```
 
-Close and reopen your terminal after installation.
+Close and reopen your terminal afterwards.
 
 ---
 
-## 2) Clone this repo
+## 3) Download and install
 
 ```bash
 git clone https://github.com/yashspatel/splitwise-mcp-server.git
 cd splitwise-mcp-server
-```
-
----
-
-## 3) Create your `.env`
-
-### macOS / Linux
-```bash
-cp .env.example .env
-```
-
-### Windows (PowerShell)
-```powershell
-copy .env.example .env
-```
-
-Now open `.env` and fill in your values:
-
-```env
-SPLITWISE_CONSUMER_KEY=PASTE_APP_KEY_HERE
-SPLITWISE_CONSUMER_SECRET=PASTE_APP_SECRET_HERE
-SPLITWISE_API_KEY=PASTE_YOUR_SPLITWISE_API_KEY_HERE
-
-# Optional server settings
-MCP_TRANSPORT=http
-MCP_HOST=127.0.0.1
-MCP_PORT=8000
-```
-
----
-
-## 4) Install dependencies (uv)
-
-From inside the repo folder:
-
-```bash
 uv sync
 ```
 
 ---
 
-## 5) Run the MCP server
+## 4) Connect your MCP client
 
-You have 2 ways to run it. Pick ONE depending on how you want to connect.
+### Option A: STDIO (recommended)
 
----
+Your client starts and stops the server by itself, so you don't need to run anything.
 
-### Option A (HTTP) — easiest to test
+Add this to your client's MCP config. In Claude Desktop, that is **Settings > Developer > Edit Config**.
 
-Run:
-```bash
-uv run python main.py
-```
-
-Your server URL will be:
-```text
-http://127.0.0.1:8000/mcp
-```
-
-If port 8000 is busy, run:
-```bash
-uv run python main.py --port 8010
-```
-
-Then your URL becomes:
-```text
-http://127.0.0.1:8010/mcp
-```
-
----
-
-### Option B (STDIO) — best for most desktop MCP clients
-
-Run:
-```bash
-uv run python main.py --transport stdio
-```
-
-Keep this running while you use your MCP client.
-
----
-
-## 6) Connect this MCP server to your local client (JSON configs)
-
-Different clients use different config styles. Use the one that matches your client.
-
----
-
-### A) STDIO config (command + args)
-
-Use this if your client supports launching the server locally.
-
-#### macOS / Linux example
+#### Windows (use double backslashes in the path)
 ```json
 {
   "mcpServers": {
     "splitwise": {
       "command": "uv",
-      "args": ["run", "python", "main.py", "--transport", "stdio"],
-      "cwd": "/absolute/path/to/this/repo"
+      "args": ["--directory", "C:\\Users\\YourName\\splitwise-mcp-server", "run", "python", "main.py", "--transport", "stdio"],
+      "env": { "SPLITWISE_API_KEY": "PASTE_YOUR_SPLITWISE_API_KEY_HERE" }
     }
   }
 }
 ```
 
-#### Windows example (IMPORTANT: use double backslashes in the path)
+#### macOS / Linux
 ```json
 {
   "mcpServers": {
     "splitwise": {
       "command": "uv",
-      "args": ["run", "python", "main.py", "--transport", "stdio"],
-      "cwd": "C:\\\\Users\\\\YourName\\\\Desktop\\\\splitwise-mcp"
+      "args": ["--directory", "/absolute/path/to/splitwise-mcp-server", "run", "python", "main.py", "--transport", "stdio"],
+      "env": { "SPLITWISE_API_KEY": "PASTE_YOUR_SPLITWISE_API_KEY_HERE" }
     }
   }
 }
 ```
 
-✅ What to change:
-- Replace `cwd` with the folder path where `main.py` exists.
+Change the folder path and the API key, then fully quit and reopen your client.
+
+### Option B: HTTP
+
+Use this if your client connects to a URL. Here you start the server yourself and keep it running.
+
+1. Create your `.env` file:
+
+   ```bash
+   # macOS / Linux
+   cp .env.example .env
+   ```
+   ```powershell
+   # Windows
+   copy .env.example .env
+   ```
+
+2. Open `.env` and paste your key after `SPLITWISE_API_KEY=`.
+
+3. Start the server:
+
+   ```bash
+   uv run python main.py
+   ```
+
+4. Point your client at it:
+
+   ```json
+   {
+     "mcpServers": {
+       "splitwise": {
+         "url": "http://127.0.0.1:8000/mcp"
+       }
+     }
+   }
+   ```
 
 ---
 
-### B) HTTP config (URL)
-
-Use this if your client connects using an MCP server URL.
-
-Run the server in HTTP mode first:
-```bash
-uv run python main.py
-```
-
-Then use this JSON:
-
-```json
-{
-  "mcpServers": {
-    "splitwise": {
-      "url": "http://127.0.0.1:8000/mcp"
-    }
-  }
-}
-```
-
-If you used another port like 8010, update the URL:
-```json
-{
-  "mcpServers": {
-    "splitwise": {
-      "url": "http://127.0.0.1:8010/mcp"
-    }
-  }
-}
-```
-
----
-
-## 7) Quick test prompts (inside your client)
-
-Try these:
+## 5) Try it
 
 - `who am i on splitwise`
 - `list my groups`
@@ -203,33 +133,52 @@ Try these:
 - `show my last 10 expenses`
 - `add an expense of 100 CAD between me and Abhishek, equally split, i paid, for lunch`
 
+New expenses are always previewed first. Nothing is saved until the preview is confirmed.
+
+---
+
+## Tools
+
+| Tool | What it does |
+| --- | --- |
+| `splitwise_current_user` | Shows your profile |
+| `splitwise_friends` | Lists friends and balances |
+| `splitwise_groups` | Lists groups |
+| `splitwise_expenses` | Lists expenses, with optional group and date filters |
+| `splitwise_create_expense_shares` | Previews, then creates an expense |
+
+---
+
+## Security
+
+- Never commit `.env` or share your API key. `.env` is already in `.gitignore`.
+- In HTTP mode, keep the host at `127.0.0.1`. The server has no login, so anyone who can reach it can use your Splitwise account. Do not put it on the public internet.
+- If your key leaks, revoke it at <https://secure.splitwise.com/apps> and create a new one.
+
 ---
 
 ## Troubleshooting
 
-### 1) Error: Missing SPLITWISE_API_KEY (or other Splitwise keys)
-Fix:
-- Make sure `.env` exists in the repo folder
-- Make sure it contains:
-  - `SPLITWISE_CONSUMER_KEY`
-  - `SPLITWISE_CONSUMER_SECRET`
-  - `SPLITWISE_API_KEY`
+### Missing SPLITWISE_API_KEY
+- **STDIO:** check the `env` block in your client config, then restart the client.
+- **HTTP:** check that `.env` is in the same folder as `main.py`, then restart the server.
 
-Then restart the server.
+### "Please check your token or consumer id and secret"
+Splitwise rejected your API key. Copy it again, or create a new one.
 
----
+### The client can't find `uv`
+Restart the client after installing uv. If it still fails, set `"command"` to the full path of uv. Find it with `where.exe uv` on Windows or `which uv` on macOS / Linux.
 
-### 2) Error: Port already in use
-Run with a different port:
-```bash
-uv run python main.py --port 8010
-```
+### Port already in use (HTTP)
+Run `uv run python main.py --port 8010` and use `http://127.0.0.1:8010/mcp` in your client.
+
+### Could not resolve participant names
+Use the first name or full name exactly as Splitwise shows it. Ask `list my friends` to check.
 
 ---
 
-### 3) Error: Could not resolve participant names
-Fix:
-- Use the exact first name or full name as shown in Splitwise
-- First run in your client:
-  - `list my friends`
-  - then use the names exactly
+## License
+
+[MIT](LICENSE)
+
+This is an unofficial project and is not affiliated with Splitwise.

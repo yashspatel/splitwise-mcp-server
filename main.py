@@ -7,10 +7,10 @@ How users run it:
 
 - STDIO (for desktop MCP clients): uv run python main.py --transport stdio
 
-Environment variables (set in .env):
-  SPLITWISE_CONSUMER_KEY=...
-  SPLITWISE_CONSUMER_SECRET=...
-  SPLITWISE_API_KEY=...   (user-specific)
+Environment variables (set in .env or in your MCP client's "env" block):
+  SPLITWISE_API_KEY=...          (required, your own key)
+  SPLITWISE_CONSUMER_KEY=...     (optional, not needed with an API key)
+  SPLITWISE_CONSUMER_SECRET=...  (optional, not needed with an API key)
 """
 
 import os
@@ -109,20 +109,23 @@ def _require_confirmation(action: str, token: Optional[str], payload: Dict[str, 
 def _client() -> Splitwise:
     """
     Local mode:
-    - Each user runs the server locally and sets their own keys in .env
+    - Each user runs the server locally with their own API key
 
     Required env:
+      SPLITWISE_API_KEY
+
+    Optional env (the SDK does not use these when an API key is set):
       SPLITWISE_CONSUMER_KEY
       SPLITWISE_CONSUMER_SECRET
-      SPLITWISE_API_KEY
     """
-    consumer_key = os.environ["SPLITWISE_CONSUMER_KEY"]
-    consumer_secret = os.environ["SPLITWISE_CONSUMER_SECRET"]
-    api_key = os.environ.get("SPLITWISE_API_KEY")
+    consumer_key = os.environ.get("SPLITWISE_CONSUMER_KEY", "")
+    consumer_secret = os.environ.get("SPLITWISE_CONSUMER_SECRET", "")
+    api_key = os.environ.get("SPLITWISE_API_KEY", "").strip()
 
     if not api_key:
         raise ValueError(
-            "Missing SPLITWISE_API_KEY. Create a .env file and set SPLITWISE_API_KEY=..."
+            "Missing SPLITWISE_API_KEY. Set it in a .env file next to main.py, "
+            "or in the \"env\" block of your MCP client config."
         )
 
     return Splitwise(consumer_key, consumer_secret, api_key=api_key)

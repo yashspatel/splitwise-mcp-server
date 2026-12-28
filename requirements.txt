@@ -1,5 +1,3 @@
 fastmcp>=2.2.11
 splitwise>=3.0.0
 python-dotenv>=1.0.0
-openai>=1.40.0
-httpx>=0.27.0
