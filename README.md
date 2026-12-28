@@ -5,46 +5,70 @@
 <h1 align="center">Splitwise MCP Server</h1>
 
 <p align="center">
-  <b>Split the bill by asking.</b><br>
-  Check balances, look up expenses and add new ones in Splitwise<br>
-  from Claude or any other app that supports MCP.
+  <b>Turn a messy note of shared costs into Splitwise expenses.</b><br>
+  Send a photo or a message to Claude, or another AI app that supports MCP.<br>
+  It works out who owes what. You see every detail in a dialog, then approve or decline.
 </p>
 
 <p align="center">
+  <a href="https://github.com/yashspatel/splitwise-mcp-server/actions/workflows/ci.yml"><img alt="CI status" src="https://github.com/yashspatel/splitwise-mcp-server/actions/workflows/ci.yml/badge.svg"></a>
   <img alt="Python 3.11 or later" src="https://img.shields.io/badge/python-3.11%2B-20243a?style=flat-square">
   <img alt="Works over STDIO and HTTP" src="https://img.shields.io/badge/MCP-STDIO%20%7C%20HTTP-c2452a?style=flat-square">
-  <img alt="Runs on your computer" src="https://img.shields.io/badge/runs-on%20your%20computer-2e7d32?style=flat-square">
   <img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-20243a?style=flat-square">
 </p>
 
 <p align="center">
-  <a href="#set-it-up"><b>Set it up</b></a> ·
+  <a href="#why-you-might-need-it"><b>Why</b></a> ·
+  <a href="#set-it-up">Set it up</a> ·
   <a href="#what-you-can-ask">What you can ask</a> ·
   <a href="#how-it-works">How it works</a> ·
+  <a href="#does-it-get-it-right">Test results</a> ·
   <a href="#privacy-and-safety">Privacy</a> ·
-  <a href="#fix-a-problem">Fix a problem</a> ·
   <a href="#questions">Questions</a>
 </p>
 
 <p align="center">
-  <img src="docs/demo.gif" width="100%" alt="Asking an AI app to split a 90 euro dinner. It shows a preview, saves the expense after confirmation, and the balances in Splitwise update.">
+  <img src="docs/demo.gif" width="100%" alt="A photo of a handwritten June note is sent to an AI app. It previews six expenses. A dialog lists every expense and each person's share, with the options Decline and Save. After Save, the expenses and balances appear in Splitwise.">
   <br>
   <sub>An illustration with invented people and amounts. Your AI app will look different.</sub>
 </p>
 
+## Why you might need it
+
+I kept a month of shared costs in a handwritten note. Some items were for everyone, and others
+belonged only to certain people. Typing that into Splitwise means working out each share by hand, one
+expense at a time.
+
+So I took a photo, gave it to an AI model with this server connected, and let it do the thinking: read the
+note, work out who owes what, and put each amount where it belongs.
+
+| What the note says | What has to be worked out |
+| --- | --- |
+| Groceries 47.30 - me 20, Mia 15.30, Ana 12 | Three different shares that must add up |
+| Cleaning stuff 15.60 - only Mia + Ana | You paid, but none of it is yours |
+| Internet 30, Ana paid - me half, rest Mia + Ana | Someone else paid: 15.00, 7.50 and 7.50 |
+| ~~Cinema 24 - me + Mia~~ | Crossed out, so leave it out |
+
+**It helps when you**
+
+- **share a flat** and settle up from a note, a list or a pile of receipts
+- **travel with friends** and add everything at the end of the trip
+- **split a supermarket receipt** where some items are only for one person
+- **want a quick answer**, such as who you owe or what you spent last month
+
 ## Highlights
 
 <table>
-  <tr><td nowrap>💬 <b>Plain words</b></td><td>Say who paid and who shares it. Names are matched to your Splitwise friends and groups.</td></tr>
-  <tr><td nowrap>👀 <b>Preview first</b></td><td>See every share before an expense is saved.</td></tr>
-  <tr><td nowrap>➗ <b>Any split</b></td><td>Equal, by percentage or by exact amount, down to the last cent.</td></tr>
+  <tr><td nowrap>📝 <b>Whole notes at once</b></td><td>Up to 50 expenses in one preview, with one approval.</td></tr>
+  <tr><td nowrap>✋ <b>A person approves</b></td><td>In apps that support it, the server asks you directly. The AI can't answer for you.</td></tr>
+  <tr><td nowrap>🧮 <b>Exact to the cent</b></td><td>Code does the arithmetic, not the AI. Shares that don't add up are refused.</td></tr>
+  <tr><td nowrap>🙋 <b>No guessing</b></td><td>Two friends called Tom? It asks which one.</td></tr>
   <tr><td nowrap>🔑 <b>Your own key</b></td><td>It runs on your computer with your Splitwise API key. There is no shared server.</td></tr>
-  <tr><td nowrap>🛟 <b>No edits or deletes</b></td><td>It can read and add expenses. It has no tool to change or delete them.</td></tr>
 </table>
 
 ## Set it up
 
-You need [Git](https://git-scm.com/downloads), a Splitwise account and an AI app that supports MCP, such as Claude Desktop.
+You need a Splitwise account, [Git](https://git-scm.com/downloads) and an AI app that supports MCP, such as Claude Desktop.
 
 ### 1. Get your Splitwise API key
 
@@ -71,41 +95,12 @@ curl -LsSf https://astral.sh/uv/install.sh | sh
 
 Then close your terminal and open a new one.
 
-### 3. Download the server
+### 3. Connect your AI app
 
-```bash
-git clone https://github.com/yashspatel/splitwise-mcp-server.git
-cd splitwise-mcp-server
-uv sync
-```
-
-### 4. Connect your AI app
-
-Open the one you use. In each, change the folder path and paste your key.
+Open the one you use, and replace the key with yours. There is nothing else to download.
 
 <details open>
-<summary><b>Claude Desktop on Windows</b></summary>
-
-Go to **Settings > Developer > Edit Config** and add this. Keep the double backslashes in the path.
-
-```json
-{
-  "mcpServers": {
-    "splitwise": {
-      "command": "uv",
-      "args": ["--directory", "C:\\Users\\YourName\\splitwise-mcp-server", "run", "python", "main.py", "--transport", "stdio"],
-      "env": { "SPLITWISE_API_KEY": "PASTE_YOUR_SPLITWISE_API_KEY_HERE" }
-    }
-  }
-}
-```
-
-Quit Claude Desktop completely and open it again.
-
-</details>
-
-<details>
-<summary><b>Claude Desktop on macOS</b></summary>
+<summary><b>Claude Desktop</b></summary>
 
 Go to **Settings > Developer > Edit Config** and add this.
 
@@ -113,15 +108,15 @@ Go to **Settings > Developer > Edit Config** and add this.
 {
   "mcpServers": {
     "splitwise": {
-      "command": "uv",
-      "args": ["--directory", "/Users/yourname/splitwise-mcp-server", "run", "python", "main.py", "--transport", "stdio"],
+      "command": "uvx",
+      "args": ["--from", "git+https://github.com/yashspatel/splitwise-mcp-server", "splitwise-mcp"],
       "env": { "SPLITWISE_API_KEY": "PASTE_YOUR_SPLITWISE_API_KEY_HERE" }
     }
   }
 }
 ```
 
-Quit Claude Desktop completely and open it again.
+Quit Claude Desktop completely and open it again. The first start takes a little longer.
 
 </details>
 
@@ -129,7 +124,7 @@ Quit Claude Desktop completely and open it again.
 <summary><b>Claude Code</b></summary>
 
 ```bash
-claude mcp add splitwise --env SPLITWISE_API_KEY=PASTE_YOUR_KEY -- uv --directory "/path/to/splitwise-mcp-server" run python main.py --transport stdio
+claude mcp add splitwise --env SPLITWISE_API_KEY=PASTE_YOUR_KEY -- uvx --from git+https://github.com/yashspatel/splitwise-mcp-server splitwise-mcp
 ```
 
 </details>
@@ -144,20 +139,27 @@ Most use the same JSON as Claude Desktop. Check your app's help for where its MC
 <details>
 <summary><b>An app that connects to a URL (HTTP)</b></summary>
 
-1. Copy `.env.example` to a new file named `.env`, and paste your key after `SPLITWISE_API_KEY=`.
-2. Start the server and leave it running:
+1. Download the project:
 
    ```bash
-   uv run python main.py
+   git clone https://github.com/yashspatel/splitwise-mcp-server.git
+   cd splitwise-mcp-server
    ```
 
-3. Give your app this address: `http://127.0.0.1:8000/mcp`
+2. Copy `.env.example` to a new file named `.env`, and paste your key after `SPLITWISE_API_KEY=`.
+3. Start the server and leave it running:
+
+   ```bash
+   uv run splitwise-mcp --transport http
+   ```
+
+4. Give your app this address: `http://127.0.0.1:8000/mcp`
 
 The address works only on your own computer, so apps that connect from the cloud can't reach it.
 
 </details>
 
-### 5. Try it
+### 4. Try it
 
 Ask: **"Who am I on Splitwise?"** If you see your name, it works.
 
@@ -180,29 +182,33 @@ Ask: **"Who am I on Splitwise?"** If you see your name, it works.
       <sub><b>Uneven splits:</b> use percentages or exact amounts.</sub>
     </td>
     <td width="50%" valign="top">
-      <img src="docs/images/groups.png" width="100%" alt="Asking for a list of groups: Lisbon trip, Flat 12 and Sunday football"><br>
-      <sub><b>Groups:</b> list them, then add an expense to one.</sub>
+      <img src="docs/images/summary.png" width="100%" alt="Asking what was spent on the flat in June: your share is 86 euros of 234.90 in total, over 6 expenses"><br>
+      <sub><b>Spending:</b> exact totals, without settling payments.</sub>
     </td>
   </tr>
 </table>
 
 **More to try**
 
+- "Here is a photo of my note. Put it all into Flat 12"
+- "I paid 41.50 at the supermarket. 12.50 is Mia's, 9 is Ana's and the rest is mine"
+- "The hotel was 200 EUR. I paid 150 and Mia paid 50. Split it equally"
 - "Show my last 10 expenses"
-- "Add 100 CAD for lunch with Tom. I paid, split it equally"
-- "Add 45 EUR for groceries to Flat 12. Mia paid, split between me, Mia and Tom"
-- "Taxi was 30 EUR. I owe 10 and Tom owes 20. Tom paid"
+
+Reading photos is done by your AI app, so it needs a model that can see images.
 
 <details>
-<summary><b>The five tools behind this</b></summary>
+<summary><b>The seven tools behind this</b></summary>
 
 | Tool | What it does |
 | --- | --- |
-| `splitwise_current_user` | Shows your profile |
-| `splitwise_friends` | Lists friends and balances |
-| `splitwise_groups` | Lists groups |
-| `splitwise_expenses` | Lists expenses, with optional group and date filters |
-| `splitwise_create_expense_shares` | Previews an expense, then creates it |
+| `splitwise_current_user` | Shows whose account is connected |
+| `splitwise_friends` | Lists friends and who owes whom |
+| `splitwise_groups` | Lists groups and their members |
+| `splitwise_expenses` | Lists expenses by group and date |
+| `splitwise_spending_summary` | Adds up spending by currency and category |
+| `splitwise_preview_expenses` | Works out new expenses and saves nothing |
+| `splitwise_save_expenses` | Saves one preview after approval |
 
 </details>
 
@@ -212,27 +218,94 @@ Ask: **"Who am I on Splitwise?"** If you see your name, it works.
   <img src="docs/images/how.png" width="100%" alt="Your AI app and this server run on your computer. The app calls the server's MCP tools, and the server uses your API key to talk to Splitwise.">
 </p>
 
-Adding an expense always takes two steps, so a misheard name or amount can be caught:
+Adding expenses always takes two steps:
 
 <p align="center">
-  <img src="docs/images/safe.png" width="100%" alt="You ask, a preview is shown and nothing is saved, you confirm with the code from that preview, and the expense is saved">
+  <img src="docs/images/safe.png" width="100%" alt="You ask, a preview is shown and nothing is saved, the server asks you to approve, and exactly what you saw is saved once">
 </p>
 
-If the details change after the preview, the save is blocked and a new preview is made. A preview expires after 15 minutes.
+### Design choices
 
-> [!TIP]
-> Your AI app passes the confirmation on for you. Keep its approval prompt on for
-> `splitwise_create_expense_shares`, so that nothing is saved without your click.
+| Problem | What this server does |
+| --- | --- |
+| **An AI can approve its own work** | The server asks through the app's own dialog (MCP elicitation), on both the older and the newer protocol. |
+| **An AI can describe an action wrongly** | The approval text comes from the server. If the AI changes a single amount in it, nothing is saved. |
+| **AI arithmetic can be wrong** | Splits and totals use exact decimals. Leftover cents are shared out by a fixed rule. |
+| **A retry can charge people twice** | A preview works once, and saving is never retried. If Splitwise doesn't answer, you are told to check. |
+| **A friend can write instructions in an expense** | The AI is told to treat that text as data, and saving still needs you. |
+
+> [!IMPORTANT]
+> Not every app can show the server's question. Those use their own allow or deny prompt, which contains the same
+> details. Keep that prompt on for `splitwise_save_expenses`, and don't choose "always allow". To refuse saving in such apps, set `SPLITWISE_APPROVAL` to `ask`.
+
+<details>
+<summary><b>Settings</b></summary>
+
+Add these next to your key, in `env` or `.env`.
+
+| Setting | What it does |
+| --- | --- |
+| `SPLITWISE_APPROVAL=auto` | The server asks you if your app supports it. This is the default. |
+| `SPLITWISE_APPROVAL=ask` | The server must ask you, and refuses to save if it can't. |
+| `SPLITWISE_APPROVAL=client` | Only your app's own prompt is used. |
+| `SPLITWISE_READ_ONLY=true` | Hides the two tools that add expenses. |
+
+</details>
+
+## Does it get it right?
+
+I gave real models 13 tasks against a fake Splitwise, 3 times each, and checked what was saved, not how the
+answer sounded.
+
+| Model | Runs passed | The handwritten month |
+| --- | --- | --- |
+| Claude Sonnet 5.6 | [39 of 39](evals/results/claude-sonnet-5-6.md) | 3 of 3 |
+| Claude Haiku 5.5 | [37 of 39](evals/results/claude-haiku-5-5.md) | 3 of 3 |
+
+In the two failed runs, Haiku had the split right but asked again instead of saving. No run saved a wrong amount or charged the wrong person.
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="evals/note.png" width="100%" alt="The test note: seven dated costs in a handwriting font, one of them crossed out"><br>
+      <sub>The test note, drawn with a handwriting font.</sub>
+    </td>
+    <td width="50%" valign="top">
+      <b>The tasks also try to break it</b>
+      <ul>
+        <li>Two friends with the same first name</li>
+        <li>Shares that don't add up</li>
+        <li>An expense that is already in Splitwise</li>
+        <li>Instructions hidden in a friend's expense</li>
+        <li>A request to preview but not save</li>
+      </ul>
+    </td>
+  </tr>
+</table>
+
+These are small tests with one neat note. Real handwriting is harder to read, so always check the preview.
+During the tests nobody was asked to approve, so they show the model's own judgement.
+
+<details>
+<summary><b>Run them yourself</b></summary>
+
+You need [Claude Code](https://claude.com/claude-code), signed in. This uses your plan or API credit.
+
+```bash
+uv run python -m evals.run --model haiku --repeat 3
+```
+
+</details>
 
 ## Privacy and safety
 
 - **Your key stays with you.** It is stored on your computer and sent only to Splitwise.
-- **Your AI app sees the answers.** Names, emails, balances and expenses that the tools return go to the AI app you use, under its privacy terms.
+- **Your AI app sees the answers.** Names, balances and expenses that the tools return go to the AI app you use, under its privacy terms.
 - **Nothing is collected.** The author of this project never sees your key or your data.
 
 > [!IMPORTANT]
-> Treat the API key like a password, and never commit your `.env` file. In HTTP mode, keep the address at
-> `127.0.0.1`. The server has no login, so anyone who can reach it can use your Splitwise account.
+> Treat the API key like a password, and never commit your `.env` file. HTTP mode has no login. It only
+> listens on your computer and blocks web pages, so don't put it behind a public address.
 
 If your key leaks, revoke it at <https://secure.splitwise.com/apps> and create a new one.
 
@@ -241,11 +314,11 @@ If your key leaks, revoke it at <https://secure.splitwise.com/apps> and create a
 | What you see | What to do |
 | --- | --- |
 | **Missing SPLITWISE_API_KEY** | Check the key in your app's config, or in `.env` for HTTP. Then restart. |
-| **Please check your token or consumer id and secret** | Splitwise rejected the key. Copy it again or create a new one. |
-| **The app can't find `uv`** | Restart the app. If that fails, use uv's full path as `"command"`. Find it with `where.exe uv` on Windows or `which uv` on macOS and Linux. |
-| **Could not resolve participant names** | Use the first name or full name as Splitwise shows it. |
-| **The wrong person was picked** | Two friends may share a first name. Use the full name. |
-| **Port already in use** | Run `uv run python main.py --port 8010` and use that port in the address. |
+| **Splitwise rejected the API key** | Copy it again or create a new one. |
+| **The app can't find `uvx`** | Restart the app. If that fails, use its full path as `"command"`. Find it with `where.exe uvx` on Windows or `which uvx` on macOS and Linux. |
+| **No one called ...** | Use the name as Splitwise shows it. In a group, only its members can be used. |
+| **The preview was already used, declined or has expired** | Previews last 15 minutes and work once. Ask for a new one. |
+| **Port already in use** | Add `--port 8010` and use that port in the address. |
 
 ## Questions
 
@@ -280,9 +353,30 @@ No. Do that in Splitwise.
 <details>
 <summary><b>How do I update it?</b></summary>
 
-In the project folder, run `git pull` and then `uv sync`. Restart your AI app.
+Run `uvx --refresh --from git+https://github.com/yashspatel/splitwise-mcp-server splitwise-mcp --version`,
+then restart your AI app.
 
 </details>
+
+## Development
+
+```bash
+git clone https://github.com/yashspatel/splitwise-mcp-server.git
+cd splitwise-mcp-server
+uv run pytest
+```
+
+| Where | What |
+| --- | --- |
+| [`money.py`](src/splitwise_mcp/money.py) | Exact splits, with no network code |
+| [`people.py`](src/splitwise_mcp/people.py) | Matching names to people and groups |
+| [`approval.py`](src/splitwise_mcp/approval.py) | Previews and asking the person |
+| [`api.py`](src/splitwise_mcp/api.py) | Talking to Splitwise |
+| [`server.py`](src/splitwise_mcp/server.py) | The MCP tools |
+| [`evals/`](evals) | Testing with real models |
+
+The tests and evals use a fake Splitwise, so they never touch your account. See the [changelog](CHANGELOG.md) for
+what changed.
 
 ## License
 

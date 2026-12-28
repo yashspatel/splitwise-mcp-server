@@ -1,3 +1,0 @@
-fastmcp>=2.2.11
-splitwise>=3.0.0
-python-dotenv>=1.0.0
