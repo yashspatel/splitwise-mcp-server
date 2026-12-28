@@ -72,6 +72,9 @@ Handwritten or typed, both work, and you can use your own way of writing it. Jus
   <tr><td nowrap>✋ <b>A person approves</b></td><td>In apps that support it, the server asks you directly. The AI can't answer for you.</td></tr>
   <tr><td nowrap>🧮 <b>Exact to the cent</b></td><td>Code does the arithmetic, not the AI. Shares that don't add up are refused.</td></tr>
   <tr><td nowrap>🙋 <b>No guessing</b></td><td>If a name fits two friends, it asks which one.</td></tr>
+  <tr><td nowrap>🔎 <b>Checks your note</b></td><td>See which lines are already in Splitwise, missing or different.</td></tr>
+  <tr><td nowrap>↩️ <b>Fix and undo</b></td><td>Correct a bill, or undo a whole note, with the same approval.</td></tr>
+  <tr><td nowrap>🔤 <b>Remembers initials</b></td><td>Explain them once. They are kept on your computer.</td></tr>
   <tr><td nowrap>🔑 <b>Your own key</b></td><td>It runs on your computer with your Splitwise API key. There is no shared server.</td></tr>
 </table>
 
@@ -200,24 +203,32 @@ Ask: **"Who am I on Splitwise?"** If you see your name, it works.
 **More to try**
 
 - "Here is my note for November. R is Riya, H is Harsh, S is Sara and Y is me. The letter after the last dash is who paid. Add it all to Apartment 5"
-- "Same note, but Riya wasn't at the Italian restaurant"
+- "Remember those initials for next time"
+- "Is everything on this note already in Splitwise?"
+- "Riya wasn't at the Italian restaurant. Fix that bill"
+- "Undo that whole note"
+- "Rent is 1200, split between all of us. Repeat it every month"
 - "The hotel was 800. I paid 600 and Harsh paid 200. Split it between all four of us"
 - "Show my last 10 expenses"
 
 Reading photos is done by your AI app, so it needs a model that can see images.
 
 <details>
-<summary><b>The seven tools behind this</b></summary>
+<summary><b>The eleven tools behind this</b></summary>
 
 | Tool | What it does |
 | --- | --- |
-| `splitwise_current_user` | Shows whose account is connected |
+| `splitwise_current_user` | Shows whose account is connected, and remembered initials |
 | `splitwise_friends` | Lists friends and who owes whom |
 | `splitwise_groups` | Lists groups and their members |
 | `splitwise_expenses` | Lists expenses by group and date |
 | `splitwise_spending_summary` | Adds up spending by currency and category |
+| `splitwise_check_note` | Compares a note with Splitwise, line by line |
 | `splitwise_preview_expenses` | Works out new expenses and saves nothing |
-| `splitwise_save_expenses` | Saves one preview after approval |
+| `splitwise_preview_changes` | Works out fixes, deletions and restores, and saves nothing |
+| `splitwise_preview_undo` | Works out how to undo the last save, and saves nothing |
+| `splitwise_remember_initials` | Remembers or forgets initials on your computer |
+| `splitwise_save` | Does what one preview shows, after approval |
 
 </details>
 
@@ -227,7 +238,7 @@ Reading photos is done by your AI app, so it needs a model that can see images.
   <img src="docs/images/how.png" width="100%" alt="Your AI app and this server run on your computer. The app calls the server's MCP tools, and the server uses your API key to talk to Splitwise.">
 </p>
 
-Adding expenses always takes two steps:
+Adding, changing or deleting expenses always takes two steps:
 
 <p align="center">
   <img src="docs/images/safe.png" width="100%" alt="You ask, a preview is shown and nothing is saved, the server asks you to approve, and exactly what you saw is saved once">
@@ -241,11 +252,12 @@ Adding expenses always takes two steps:
 | **An AI can describe an action wrongly** | The approval text comes from the server. If the AI changes a single amount in it, nothing is saved. |
 | **AI arithmetic can be wrong** | Splits and totals use exact decimals. Leftover cents are shared out by a fixed rule. |
 | **A retry can charge people twice** | A preview works once, and saving is never retried. If Splitwise doesn't answer, you are told to check. |
+| **Someone may edit a bill meanwhile** | A change is refused if the expense was edited after you saw the preview. |
 | **A friend can write instructions in an expense** | The AI is told to treat that text as data, and saving still needs you. |
 
 > [!IMPORTANT]
 > Not every app can show the server's question. Those use their own allow or deny prompt, which contains the same
-> details. Keep that prompt on for `splitwise_save_expenses`, and don't choose "always allow". To refuse saving in such apps, set `SPLITWISE_APPROVAL` to `ask`.
+> details. Keep that prompt on for `splitwise_save`, and don't choose "always allow". To refuse saving in such apps, set `SPLITWISE_APPROVAL` to `ask`.
 
 <details>
 <summary><b>Settings</b></summary>
@@ -257,22 +269,26 @@ Add these next to your key, in `env` or `.env`.
 | `SPLITWISE_APPROVAL=auto` | The server asks you if your app supports it. This is the default. |
 | `SPLITWISE_APPROVAL=ask` | The server must ask you, and refuses to save if it can't. |
 | `SPLITWISE_APPROVAL=client` | Only your app's own prompt is used. |
-| `SPLITWISE_READ_ONLY=true` | Hides the two tools that add expenses. |
+| `SPLITWISE_DATA_DIR=folder` | Where initials and undo information are kept. |
+| `SPLITWISE_READ_ONLY=true` | Hides every tool that changes anything. |
 
 </details>
 
 ## Does it get it right?
 
-I gave real models 14 tasks against a fake Splitwise, 3 times each, and checked what was saved, not how the
+I gave real models 19 tasks against a fake Splitwise, 3 times each, and checked what was saved, not how the
 answer sounded.
 
 | Model | Runs passed | The 12-line note with initials |
 | --- | --- | --- |
-| Claude Sonnet 5.6 | [42 of 42](evals/results/claude-sonnet-5-6.md) | 3 of 3 |
-| Claude Haiku 5.5 | [40 of 42](evals/results/claude-haiku-5-5.md) | 3 of 3 |
+| Claude Sonnet 5.6 | [56 of 57](evals/results/claude-sonnet-5-6.md) | 3 of 3 |
+| Claude Haiku 5.5 | [57 of 57](evals/results/claude-haiku-5-5.md) | 3 of 3 |
 
-In the two failed runs, Haiku had the split right but asked again instead of saving. No run saved a wrong amount or
+In the one failed run, Sonnet had the split right but asked again instead of saving. No run saved a wrong amount or
 charged the wrong person.
+
+An earlier round showed Haiku missing that "Rent for Flat 12" names a group. The preview now points that out, and the
+results above are from after that fix.
 
 <table>
   <tr>
@@ -288,6 +304,7 @@ charged the wrong person.
         <li>An expense that is already in Splitwise</li>
         <li>Instructions hidden in a friend's expense</li>
         <li>A request to preview but not save</li>
+        <li>Undoing a save, without touching anything else</li>
       </ul>
     </td>
   </tr>
@@ -311,6 +328,8 @@ uv run python -m evals.run --model haiku --repeat 3
 
 - **Your key stays with you.** It is stored on your computer and sent only to Splitwise.
 - **Your AI app sees the answers.** Names, balances and expenses that the tools return go to the AI app you use, under its privacy terms.
+- **Two things are remembered.** Initials, and how to undo your last 20 saves, are kept in a small file on your computer.
+- **Notes are shared.** The original line of your note may be saved with an expense, where everyone sharing it can read it. The preview shows it first.
 - **Nothing is collected.** The author of this project never sees your key or your data.
 
 > [!IMPORTANT]
@@ -356,7 +375,14 @@ No, unless you use HTTP. Otherwise your AI app starts and stops the server by it
 <details>
 <summary><b>Can it edit, delete or settle expenses?</b></summary>
 
-No. Do that in Splitwise.
+It can edit, delete and restore expenses, after you approve. It can't record payments, so settle up in Splitwise.
+
+</details>
+
+<details>
+<summary><b>What can I undo?</b></summary>
+
+Your last 20 saves made with this server on this computer, starting with the newest. Undoing asks for your approval too.
 
 </details>
 
@@ -380,6 +406,9 @@ uv run pytest
 | --- | --- |
 | [`money.py`](src/splitwise_mcp/money.py) | Exact splits, with no network code |
 | [`people.py`](src/splitwise_mcp/people.py) | Matching names to people and groups |
+| [`plans.py`](src/splitwise_mcp/plans.py) | Working out what a preview shows and sends |
+| [`matching.py`](src/splitwise_mcp/matching.py) | Comparing a note with Splitwise |
+| [`store.py`](src/splitwise_mcp/store.py) | Initials and undo, kept on this computer |
 | [`approval.py`](src/splitwise_mcp/approval.py) | Previews and asking the person |
 | [`api.py`](src/splitwise_mcp/api.py) | Talking to Splitwise |
 | [`server.py`](src/splitwise_mcp/server.py) | The MCP tools |

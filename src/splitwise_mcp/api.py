@@ -27,6 +27,7 @@ class SplitwiseAPI:
         retry_delay: float = 0.5,
     ) -> None:
         self._retry_delay = retry_delay
+        self._categories: list[dict[str, Any]] | None = None
         self._http = httpx.AsyncClient(
             base_url=base_url,
             headers={"Authorization": f"Bearer {api_key}"},
@@ -62,28 +63,56 @@ class SplitwiseAPI:
             if len(page) < PAGE_SIZE:
                 return found, False
 
+    async def expense(self, expense_id: int) -> dict[str, Any]:
+        return (await self._get(f"get_expense/{expense_id}"))["expense"]
+
+    async def categories(self) -> list[dict[str, Any]]:
+        if self._categories is None:  # They almost never change.
+            self._categories = (await self._get("get_categories"))["categories"]
+        return self._categories
+
     async def create_expense(self, fields: dict[str, Any]) -> dict[str, Any]:
-        """Create one expense. Never retried, because a retry could save it twice."""
+        body = await self._write("create_expense", fields)
+        if not body.get("expenses"):
+            raise UnknownOutcome("Splitwise sent no confirmation. Check the recent expenses.")
+        return body["expenses"][0]
+
+    async def update_expense(self, expense_id: int, fields: dict[str, Any]) -> None:
+        body = await self._write(f"update_expense/{expense_id}", fields)
+        if not body.get("expenses"):
+            raise UnknownOutcome("Splitwise sent no confirmation. Check the expense.")
+
+    async def delete_expense(self, expense_id: int) -> None:
+        await self._confirm(f"delete_expense/{expense_id}")
+
+    async def restore_expense(self, expense_id: int) -> None:
+        await self._confirm(f"undelete_expense/{expense_id}")
+
+    async def _confirm(self, path: str) -> None:
+        body = await self._write(path, {})
+        if body.get("success") is not True:
+            raise SplitwiseError("Splitwise refused this.")
+
+    async def _write(self, path: str, fields: dict[str, Any]) -> dict[str, Any]:
+        """Send one change. Never retried, because a retry could apply it twice."""
         try:
-            response = await self._http.post("/create_expense", data=fields)
+            response = await self._http.post(f"/{path}", data=fields)
         except (httpx.ConnectError, httpx.ConnectTimeout):
-            raise SplitwiseError("Could not reach Splitwise. Nothing was saved.") from None
+            raise SplitwiseError("Could not reach Splitwise. Nothing was changed.") from None
         except httpx.HTTPError:
             raise UnknownOutcome(
-                "Splitwise did not answer in time, so the expense may or may not be saved. "
+                "Splitwise did not answer in time, so this may or may not be done. "
                 "Check the recent expenses before trying again."
             ) from None
         if response.status_code >= 500:
             raise UnknownOutcome(
-                f"Splitwise had an error ({response.status_code}), so the expense may or may not "
-                "be saved. Check the recent expenses before trying again."
+                f"Splitwise had an error ({response.status_code}), so this may or may not be "
+                "done. Check the recent expenses before trying again."
             )
         body = self._read(response)
         if body.get("errors"):
-            raise SplitwiseError(f"Splitwise refused the expense: {_messages(body['errors'])}")
-        if not body.get("expenses"):
-            raise UnknownOutcome("Splitwise sent no confirmation. Check the recent expenses.")
-        return body["expenses"][0]
+            raise SplitwiseError(f"Splitwise refused this: {_messages(body['errors'])}")
+        return body
 
     async def _get(self, path: str, **params: Any) -> dict[str, Any]:
         for attempt in range(3):

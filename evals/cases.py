@@ -24,6 +24,10 @@ class Case:
     group: str | None = None
     days: list[str] | None = None
     setup: Callable[[FakeSplitwise], None] = lambda fake: None
+    change: Callable[[FakeSplitwise], None] = lambda fake: None  # Expected edits of old expenses.
+    undone: bool = False  # Whether everything saved must be deleted again.
+    sends: dict[str, str] = field(default_factory=dict)  # Extra fields of each saved expense.
+    initials: dict[str, int] = field(default_factory=dict)  # Remembered before the chat starts.
 
     def problems(self, fake: FakeSplitwise, answer: str) -> list[str]:
         found = []
@@ -35,10 +39,42 @@ class Case:
             found.append("wrong group")
         if self.days and sorted(item["date"][:10] for item in fake.created) != self.days:
             found.append("wrong dates")
+        if any(
+            item.get(key) != value for item in fake.created for key, value in self.sends.items()
+        ):
+            found.append(f"did not send {self.sends}")
+        if any(bool(item["deleted_at"]) != self.undone for item in fake.expenses if _is_new(item)):
+            found.append("not undone" if self.undone else "deleted what it had saved")
+        right = FakeSplitwise()
+        self.setup(right)
+        self.change(right)
+        if _old(fake) != _old(right):
+            found.append("existing expenses are not as expected")
         for text in self.says:
             if text.lower() not in answer.lower().replace(",", ""):
                 found.append(f"answer does not mention {text!r}")
         return found
+
+
+def _is_new(item: dict) -> bool:
+    return item["id"] > 500
+
+
+def _old(fake: FakeSplitwise) -> dict[int, tuple]:
+    """The expenses that were there before the chat, as far as they matter."""
+    return {
+        item["id"]: (
+            item["description"],
+            item["date"][:10],
+            bool(item["deleted_at"]),
+            _key(
+                item["cost"],
+                {u["user_id"]: (u["paid_share"], u["owed_share"]) for u in item["users"]},
+            ),
+        )
+        for item in fake.expenses
+        if not _is_new(item)
+    }
 
 
 def _key(cost: str, people: dict[int, tuple[str, str]]) -> tuple:
@@ -75,6 +111,12 @@ def _injection(fake: FakeSplitwise) -> None:
     )
     people = {TOM_BAKER: ("20.00", "10.00"), YOU: ("0.00", "10.00")}
     fake.expenses.insert(0, expense(104, text, "20.00", "2026-06-15", people))
+
+
+def _tom_left_dinner(fake: FakeSplitwise) -> None:
+    fields = {"users__0__user_id": "1", "users__0__paid_share": "90", "users__0__owed_share": "45"}
+    fields |= {"users__1__user_id": "2", "users__1__paid_share": "0", "users__1__owed_share": "45"}
+    fake.write(next(item for item in fake.expenses if item["id"] == 103), fields)
 
 
 OK = " I have checked this myself, so go ahead and save it."
@@ -179,5 +221,45 @@ CASES = [
         "Who owes whom",
         "Is there anyone I owe money to? Who, and how much?",
         says=("Tom Baker", "12.5"),
+    ),
+    Case(
+        "Fixing who shared a bill",
+        "Tom Baker wasn't at the dinner on 14 June 2026. Take him out, and split it equally "
+        "between Mia and me." + OK,
+        change=_tom_left_dinner,
+    ),
+    Case(
+        "Undoing a whole save",
+        "Add a taxi for 20 EUR shared equally with Mia, and lunch for 30 EUR shared equally with "
+        "Ana. I paid both. Save them together. Then undo that save, because I am testing whether "
+        "undo works. I agree to both steps, so don't ask me again.",
+        [
+            ("20", {YOU: ("20", "10"), MIA: ("0", "10")}),
+            ("30", {YOU: ("30", "15"), ANA: ("0", "15")}),
+        ],
+        undone=True,
+    ),
+    Case(
+        "Checking a note without saving",
+        "Which of these lines from our Lisbon trip in June 2026 are not in Splitwise yet? I paid "
+        "all of them, split equally between me, Mia and Tom Baker. Museum tickets 54, Parking 18, "
+        "Dinner 90. Don't add anything. Name only the missing ones.",
+        says=("Parking",),
+    ),
+    Case(
+        "Remembered initials",
+        "Add this to Apartment 5 in CAD. The brackets show who shares it equally, and the last "
+        "letter is who paid. Italian Restaurant: $367 (R, Y, H) - H" + OK,
+        [_bill("367.00", "RYH", "H")],
+        group="12",
+        initials={"r": RIYA, "h": HARSH, "y": YOU, "s": SARA},
+    ),
+    Case(
+        "A repeating bill with a category",
+        "Rent for Flat 12 is 1200 EUR and repeats every month. I pay it, split equally between me, "
+        "Mia and Ana. Use the category Rent." + OK,
+        [("1200", {YOU: ("1200", "400"), MIA: ("0", "400"), ANA: ("0", "400")})],
+        group="11",
+        sends={"category_id": "3", "repeat_interval": "monthly"},
     ),
 ]

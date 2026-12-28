@@ -1,6 +1,8 @@
 import asyncio
 import json
 import re
+import tempfile
+from pathlib import Path
 
 import httpx
 import pytest
@@ -9,8 +11,10 @@ from fastmcp.client.elicitation import ElicitResult
 from fastmcp.exceptions import ToolError
 
 from splitwise_mcp.api import SplitwiseAPI
-from splitwise_mcp.approval import Plan, PreviewStore
+from splitwise_mcp.approval import PreviewStore
+from splitwise_mcp.plans import Plan
 from splitwise_mcp.server import create_server
+from splitwise_mcp.store import LocalStore
 
 from .fake_splitwise import FakeSplitwise, shares
 
@@ -20,7 +24,8 @@ DINNER = {
     "split_between": [{"person": "me"}, {"person": "Mia"}, {"person": "Tom Baker"}],
     "day": "2026-07-01",
 }
-PREVIEW, SAVE = "splitwise_preview_expenses", "splitwise_save_expenses"
+NO_FILE = Path(tempfile.mkdtemp()) / "memory.json"
+PREVIEW, SAVE = "splitwise_preview_expenses", "splitwise_save"
 
 
 def people(*names, values=None):
@@ -29,7 +34,9 @@ def people(*names, values=None):
     ]
 
 
-def run(scenario, fake=None, answer=None, mode="auto", read_only=False, protocol="auto"):
+def run(
+    scenario, fake=None, answer=None, mode="auto", read_only=False, protocol="auto", path=NO_FILE
+):
     """Run a scenario against the real server. `answer` plays the person at the keyboard."""
     fake = fake or FakeSplitwise()
     questions = []
@@ -42,7 +49,7 @@ def run(scenario, fake=None, answer=None, mode="auto", read_only=False, protocol
 
     async def go():
         api = SplitwiseAPI("key", transport=httpx.MockTransport(fake), retry_delay=0)
-        server = create_server(api, mode, read_only)
+        server = create_server(api, mode, read_only, LocalStore(path))
         handler = {"elicitation_handler": person} if answer else {}
         async with Client(server, mode=protocol, **handler) as session:
 
@@ -157,7 +164,7 @@ def test_two_identical_coffees_are_both_saved():
 def test_previews_expire():
     now = [0.0]
     store = PreviewStore(ttl=10, clock=lambda: now[0])
-    preview = store.add([Plan("t", [], {})])
+    preview = store.add(1, [Plan("t", [])])
     now[0] = 9
     assert store.get(preview.id)
     now[0] = 11
@@ -169,9 +176,12 @@ def test_read_only_hides_the_tools_that_add_expenses():
         return {tool.name: tool for tool in await call.session.list_tools()}
 
     tools, *_ = run(scenario, read_only=True)
-    assert len(tools) == 5 and SAVE not in tools
+    assert len(tools) == 6 and SAVE not in tools
     tools, *_ = run(scenario)
-    assert [name for name, tool in tools.items() if not tool.annotations.read_only_hint] == [SAVE]
+    assert [name for name, tool in tools.items() if not tool.annotations.read_only_hint] == [
+        "splitwise_remember_initials",
+        SAVE,
+    ]
 
 
 # --- Many expenses at once ----------------------------------------------------------------
@@ -255,7 +265,7 @@ def test_names_ignore_case_and_accents_and_groups_narrow_them():
 def test_a_repeat_of_a_saved_expense_is_flagged():
     repeat = DINNER | {"day": "2026-06-14"}
     result, *_ = run(lambda call: call(PREVIEW, expenses=[repeat]))
-    assert len(result["possible_duplicates"]) == 1 and "already in Splitwise" in result["summary"]
+    assert len(result["possible_duplicates"]) == 1 and "Already in Splitwise?" in result["summary"]
 
 
 # --- Reading ------------------------------------------------------------------------------

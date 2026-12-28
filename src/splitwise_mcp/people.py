@@ -5,12 +5,12 @@ bill to the wrong person.
 """
 
 import unicodedata
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from difflib import get_close_matches
 from typing import Any
 
-ME = frozenset({"me", "myself", "i"})
+ME = frozenset({"me", "myself"})
 
 
 class MatchError(ValueError):
@@ -47,11 +47,19 @@ def normalize(text: str) -> str:
     return "".join(char for char in decomposed if not unicodedata.combining(char))
 
 
-def find_person(name: str, me: Person, others: Iterable[Person]) -> Person:
+def find_person(
+    name: str,
+    me: Person,
+    others: Iterable[Person],
+    initials: Mapping[str, Mapping[str, Any]] | None = None,
+) -> Person:
     wanted = normalize(name)
     if wanted in ME:
         return me
     people = list({person.id: person for person in [me, *others]}.values())
+    known = (initials or {}).get(wanted)
+    if wanted == "i" and not known:
+        return me
 
     if wanted.isdigit():
         matches = [person for person in people if person.id == int(wanted)]
@@ -59,6 +67,13 @@ def find_person(name: str, me: Person, others: Iterable[Person]) -> Person:
         matches = [p for p in people if normalize(p.name) == wanted] or [
             p for p in people if normalize(p.first) == wanted
         ]
+    if known:
+        meant = [person for person in people if person.id == known["id"]]
+        if not meant:
+            raise MatchError(
+                f"'{clean(name)}' is remembered as {known['name']}, who is not in this group."
+            )
+        matches = list({person.id: person for person in [*meant, *matches]}.values())
     if len(matches) == 1:
         return matches[0]
     if matches:
@@ -84,6 +99,24 @@ def find_group(name: str, groups: Iterable[dict[str, Any]]) -> dict[str, Any]:
     raise MatchError(
         f"No group called '{clean(name)}'." + _hint(name, [clean(g["name"]) for g in groups])
     )
+
+
+def find_category(name: str, categories: Iterable[dict[str, Any]]) -> dict[str, Any]:
+    """Find a subcategory. A parent such as 'Utilities' means its 'Other', as Splitwise asks."""
+    wanted = normalize(name)
+    children: list[dict[str, Any]] = []
+    for parent in categories:
+        inside = parent.get("subcategories") or []
+        if normalize(parent["name"]) == wanted:
+            other = [child for child in inside if normalize(child["name"]) == "other"]
+            if other:
+                return other[0] | {"name": clean(parent["name"])}
+        children += inside
+    matches = [child for child in children if normalize(child["name"]) == wanted]
+    if len(matches) == 1:
+        return matches[0]
+    names = [clean(child["name"]) for child in children if normalize(child["name"]) != "other"]
+    raise MatchError(f"No single category called '{clean(name)}'." + _hint(name, names))
 
 
 def _hint(name: str, options: list[str]) -> str:

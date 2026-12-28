@@ -45,9 +45,28 @@ def expense(id: int, description: str, cost: str, day: str, shares: dict, **extr
     } | extra
 
 
+CATEGORIES = [
+    {
+        "id": 25,
+        "name": "Food and drink",
+        "subcategories": [
+            {"id": 12, "name": "Groceries"},
+            {"id": 13, "name": "Dining out"},
+            {"id": 26, "name": "Other"},
+        ],
+    },
+    {
+        "id": 27,
+        "name": "Home",
+        "subcategories": [{"id": 3, "name": "Rent"}, {"id": 28, "name": "Other"}],
+    },
+]
+
+
 class FakeSplitwise:
     def __init__(self) -> None:
         self.created: list[dict[str, str]] = []
+        self.edits = 0
         self.requests: list[httpx.Request] = []
         self.fail: list[Any] = []  # Responses or exceptions to use up first.
         self.fail_create: list[Any] = []
@@ -107,9 +126,29 @@ class FakeSplitwise:
             ),
         ]
 
+    def touch(self, item: dict[str, Any]) -> None:
+        self.edits += 1
+        item["updated_at"] = f"edit {self.edits}"
+
+    def write(self, item: dict[str, Any], fields: dict[str, str]) -> None:
+        """Apply form fields the way Splitwise does: given shares replace all old ones."""
+        self.touch(item)
+        for key in ("description", "cost", "currency_code", "date", "details", "repeat_interval"):
+            if key in fields:
+                item[key] = fields[key]
+        if "group_id" in fields:
+            item["group_id"] = int(fields["group_id"])
+        if "category_id" in fields:
+            item["category"] = {"id": int(fields["category_id"]), "name": "Chosen"}
+        if split := shares(fields):
+            item["users"] = [
+                {"user_id": id, "user": USERS[id], "paid_share": paid, "owed_share": owed}
+                for id, (paid, owed) in split.items()
+            ]
+
     def __call__(self, request: httpx.Request) -> httpx.Response:
         self.requests.append(request)
-        path = request.url.path.rsplit("/", 1)[-1]
+        path = request.url.path.split("/v3.0/")[-1].strip("/")
         failures = self.fail_create if path == "create_expense" else self.fail
         if failures:
             failure = failures.pop(0)
@@ -142,7 +181,23 @@ class FakeSplitwise:
         if path == "create_expense":
             fields = dict(parse_qsl(body.decode()))
             self.created.append(fields)
-            return {"expenses": [{"id": 500 + len(self.created)}], "errors": {}}
+            made = expense(500 + len(self.created), "", "0", "2026-01-01", {}, group_id=None)
+            self.write(made, fields)
+            self.expenses.insert(0, made)
+            return {"expenses": [made], "errors": {}}
+        if path == "get_categories":
+            return {"categories": CATEGORIES}
+        action, _, number = path.partition("/")
+        found = next((e for e in self.expenses if str(e["id"]) == number), None)
+        if action == "get_expense" and found:
+            return {"expense": found}
+        if action == "update_expense" and found:
+            self.write(found, dict(parse_qsl(body.decode(), keep_blank_values=True)))
+            return {"expenses": [found], "errors": {}}
+        if action in ("delete_expense", "undelete_expense") and found:
+            found["deleted_at"] = "2026-12-01T00:00:00Z" if action == "delete_expense" else None
+            self.touch(found)
+            return {"success": True, "errors": {}}
         raise AssertionError(f"Unexpected request: {path}")
 
 
@@ -165,7 +220,7 @@ def serve(fake: FakeSplitwise) -> ThreadingHTTPServer:
         def do_GET(self) -> None:
             url = urlsplit(self.path)
             body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
-            path = url.path.rsplit("/", 1)[-1]
+            path = url.path.strip("/")
             data = json.dumps(fake.answer(path, dict(parse_qsl(url.query)), body)).encode()
             self.send_response(200)
             self.send_header("Content-Type", "application/json")

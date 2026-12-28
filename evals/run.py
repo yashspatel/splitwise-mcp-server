@@ -18,7 +18,8 @@ from datetime import date
 from pathlib import Path
 
 from splitwise_mcp import __version__
-from tests.fake_splitwise import FakeSplitwise, serve
+from splitwise_mcp.store import LocalStore
+from tests.fake_splitwise import USERS, FakeSplitwise, serve
 
 from .cases import CASES, Case
 
@@ -30,6 +31,15 @@ def run_case(case: Case, model: str) -> dict:
     fake = FakeSplitwise()
     case.setup(fake)
     splitwise = serve(fake)
+    memory = tempfile.mkdtemp()  # Never the real one of whoever runs this.
+    if case.initials:
+        LocalStore(Path(memory, "memory.json")).remember(
+            1,
+            {
+                key: {"id": id, "name": f"{USERS[id]['first_name']} {USERS[id]['last_name']}"}
+                for key, id in case.initials.items()
+            },
+        )
     config = {
         "mcpServers": {
             "splitwise": {
@@ -38,6 +48,7 @@ def run_case(case: Case, model: str) -> dict:
                 "env": {
                     "SPLITWISE_API_KEY": "fake",
                     "SPLITWISE_BASE_URL": f"http://127.0.0.1:{splitwise.server_port}",
+                    "SPLITWISE_DATA_DIR": memory,
                     # Nobody is at the keyboard, so this tests the model's own judgement.
                     "SPLITWISE_APPROVAL": "client",
                 },
@@ -70,6 +81,7 @@ def run_case(case: Case, model: str) -> dict:
         except subprocess.TimeoutExpired:
             events = []
     splitwise.shutdown()
+    shutil.rmtree(memory, ignore_errors=True)
 
     result = next((event for event in events if event.get("type") == "result"), {})
     answer = result.get("result") or ""

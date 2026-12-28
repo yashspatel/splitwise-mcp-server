@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.3.0
+
+**Added**
+
+- `splitwise_check_note` shows which lines of a note are already in Splitwise, missing or different.
+- `splitwise_preview_changes` fixes, deletes or restores expenses, showing before and after.
+- `splitwise_preview_undo` undoes the last save, even a whole note, and even after a restart.
+- `splitwise_remember_initials` keeps initials on your computer, so you explain them once.
+- The preview points out a bill that names one of your groups but isn't in it.
+- Expenses can have a category, a repeat and the original line of the note.
+
+**Changed**
+
+- `splitwise_save_expenses` is now `splitwise_save`, because it also saves changes. If you set a permission rule for the old name in your app, set it again.
+- The duplicate warning also finds bills with a slightly different name or date, and notes without dates.
+
 ## 0.2.0
 
 A rewrite around one rule: a person approves every expense, and the numbers always add up.
