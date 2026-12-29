@@ -1,0 +1,325 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Splitwise MCP Server: a month of shared bills, from one note</title>
+<meta name="description" content="Give your AI app a photo of your shared bills. This open source MCP server splits every bill to the cent and saves only what you approve.">
+<link rel="canonical" href="https://yashspatel.github.io/splitwise-mcp-server/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Splitwise MCP Server">
+<meta property="og:description" content="Turn a photo of your shared bills into Splitwise entries, and save only what you approve.">
+<meta property="og:url" content="https://yashspatel.github.io/splitwise-mcp-server/">
+<meta property="og:image" content="https://yashspatel.github.io/splitwise-mcp-server/images/social.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0d0d0f">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23161618'/%3E%3Cpath d='M9 7h14v18l-3.5-2.5L16 25l-3.500-2.500L9 25z' fill='%23f6f4f0'/%3E%3Cpath d='M16 5v22' stroke='%23ff7d4d' stroke-width='2.500'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;500;700&family=Caveat:wght@500&family=Geist+Mono:wght@400&family=Instrument+Serif&display=swap">
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #0d0d0f; --panel: #161618; --raise: #222225; --ink: #f6f4f0; --mute: #a3a19d; --line: #ffffff1f; --hot: #ff7d4d;
+  --paper: #fff8ea; --pen: #22316b; --rule: #b9c8dd;
+  --serif: "Instrument Serif", "Times New Roman", serif;
+  --sans: "Bricolage Grotesque", system-ui, sans-serif;
+  --mono: "Geist Mono", ui-monospace, Consolas, monospace;
+  --hand: "Caveat", "Segoe Print", cursive;
+}
+* { box-sizing: border-box; min-width: 0; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.55 var(--sans); }
+h1, h2, h3, p, ol, ul, dl, dd, pre { margin: 0; padding: 0; }
+h1, h2 { font-family: var(--serif); font-weight: 400; letter-spacing: -.02em; text-wrap: balance; line-height: 1.02; }
+h1 { font-size: clamp(46px, 6.4vw, 84px); max-width: 13ch; }
+h2 { font-size: clamp(36px, 4.4vw, 54px); }
+h3 { font-size: 19px; font-weight: 500; line-height: 1.35; }
+a { color: inherit; text-underline-offset: 4px; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--hot); outline-offset: 3px; }
+.wrap { max-width: 1120px; margin: 0 auto; padding-inline: clamp(18px, 4vw, 40px); }
+.mute { color: var(--mute); }
+section { padding-block: clamp(56px, 8vw, 104px); border-top: 1px solid var(--line); }
+
+nav { display: flex; align-items: center; justify-content: space-between; gap: 20px; min-height: 76px; }
+nav a { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; }
+nav a:hover { color: var(--hot); }
+nav div { display: flex; gap: 22px; }
+.brand { font: 24px/1 var(--serif); }
+
+.hero { padding-block: clamp(28px, 4vw, 56px) clamp(56px, 8vw, 96px); }
+.intro { display: grid; grid-template-columns: 1.12fr 1fr; gap: 24px; align-items: end; margin-bottom: clamp(36px, 5vw, 60px); }
+.intro > div { display: grid; gap: 24px; }
+.intro p { font-size: 20px; max-width: 54ch; color: var(--mute); text-wrap: pretty; }
+.actions { display: flex; flex-wrap: wrap; gap: 12px; }
+.btn { display: inline-flex; align-items: center; min-height: 48px; padding: 0 24px; border-radius: 99px; font-weight: 700; text-decoration: none; border: 1px solid var(--line); }
+.btn:hover { border-color: var(--mute); }
+.btn.main { background: var(--hot); border-color: var(--hot); color: #1a0d07; }
+.btn.main:hover { background: #ff936b; }
+
+.desk { display: grid; grid-template-columns: 1.12fr 1fr; gap: 24px; align-items: stretch; }
+.paper { background: var(--paper); color: var(--pen); border-radius: 6px; padding: 18px 0 22px; position: relative; font: 27px/1 var(--hand); }
+.paper::before { content: ""; position: absolute; inset: 0 auto 0 34px; width: 1px; background: #eea9a4; }
+.paper p, .paper button { display: flex; align-items: center; width: 100%; min-height: 44px; padding: 0 16px 0 48px; border-bottom: 1px solid var(--rule); text-align: left; position: relative; }
+.paper p { font-size: 30px; }
+.paper button:hover { background: #22316b12; }
+.paper button[aria-pressed=true] { background: #ff7d4d42; }
+.paper button:focus-visible { outline-color: var(--pen); outline-offset: -3px; }
+.paper button[aria-pressed=true]::before { content: "→"; position: absolute; left: 10px; font: 18px/1 var(--sans); color: #a83510; }
+
+.result { background: var(--panel); border: 1px solid var(--line); border-radius: 20px; padding: clamp(20px, 2.6vw, 30px); display: flex; flex-direction: column; gap: 20px; }
+.bill { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; font: 32px/1.1 var(--serif); }
+.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rows { list-style: none; }
+.rows li { display: flex; justify-content: space-between; gap: 16px; padding: 11px 0; border-top: 1px solid var(--line); }
+.after { margin-top: auto; padding-top: 18px; border-top: 1px solid var(--line); }
+.after dl { display: grid; gap: 6px; margin-top: 10px; }
+.after dl div { display: flex; justify-content: space-between; gap: 16px; }
+.hint { margin-top: 18px; font-size: 15px; color: var(--mute); }
+
+.split { display: grid; grid-template-columns: 1fr 1.7fr; gap: clamp(28px, 5vw, 72px); }
+.split > div:first-child { display: grid; gap: 16px; align-content: start; }
+.steps { list-style: none; counter-reset: s; }
+.steps li { counter-increment: s; display: grid; grid-template-columns: 44px 1fr; padding: 22px 0; border-top: 1px solid var(--line); }
+.steps li:first-child, .checks div:first-child { border-top: 0; padding-top: 4px; }
+.steps li::before { content: counter(s); font: 30px/1 var(--serif); color: var(--hot); }
+.steps p, .checks dd { color: var(--mute); }
+.checks div { padding: 20px 0; border-top: 1px solid var(--line); }
+.checks dt { font-weight: 500; font-size: 19px; }
+
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 14px 12px 14px 0; border-bottom: 1px solid var(--line); font-weight: 400; }
+thead th { color: var(--mute); font-size: 15px; }
+td.num { font-size: 22px; }
+.fine { font-size: 15px; color: var(--mute); margin-top: 18px; max-width: 64ch; }
+
+.setup { display: grid; gap: 30px; }
+.setup > div { display: grid; gap: 10px; }
+.code { position: relative; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; }
+.code pre { overflow-x: auto; padding: 18px 92px 18px 18px; font: 14px/1.6 var(--mono); }
+.copy { position: absolute; top: 9px; right: 9px; min-height: 40px; padding: 0 14px; border-radius: 99px; background: var(--raise); font-size: 14px; font-weight: 500; }
+.copy:hover { color: var(--hot); }
+summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; gap: 10px; font-weight: 500; }
+summary::before { content: "+"; color: var(--hot); font-size: 22px; width: 16px; }
+details[open] summary::before { content: "−"; }
+details img { display: block; width: 100%; height: auto; border-radius: 14px; border: 1px solid var(--line); }
+footer { border-top: 1px solid var(--line); padding-block: 36px 56px; color: var(--mute); font-size: 15px; }
+footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 14px 40px; }
+
+@media (max-width: 860px) {
+  .desk, .split, .intro { grid-template-columns: 1fr; }
+  .paper { font-size: 24px; }
+}
+@media (max-width: 480px) {
+  .paper { font-size: clamp(16px, 5.3vw, 21px); }
+  .paper p, .paper button { padding-left: 42px; padding-right: 8px; }
+  .code pre { padding-top: 58px; padding-right: 18px; }
+  nav .far { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+</style>
+</head>
+<body>
+<header class="wrap">
+  <nav aria-label="Main">
+    <a class="brand" href="#top">Splitwise MCP Server</a>
+    <div>
+      <a class="far" href="#safety">Safety</a>
+      <a class="far" href="#setup">Set it up</a>
+      <a href="https://github.com/yashspatel/splitwise-mcp-server">GitHub</a>
+    </div>
+  </nav>
+</header>
+
+<main id="top">
+  <div class="hero wrap">
+    <div class="intro">
+      <h1>A month of shared bills, from one note</h1>
+      <div>
+      <p>Give your AI app a photo of your note and tell it whose initials are whose. This server splits every bill to the cent, and saves to Splitwise only what you approve.</p>
+      <div class="actions">
+        <a class="btn main" href="#setup">Set it up</a>
+        <a class="btn" href="https://github.com/yashspatel/splitwise-mcp-server">View the code</a>
+      </div>
+      </div>
+    </div>
+
+    <div class="desk">
+      <div class="paper" id="note" role="group" aria-label="Example note. Choose a line to see how it is split.">
+        <p>November</p>
+        <button aria-pressed="true" data-paid="Harsh" data-owes="Riya 122.34, You 122.33, Harsh 122.33" data-cost="367.00">Italian Restaurant: $367 (R, Y, H) - H</button>
+        <button aria-pressed="false" data-paid="You" data-owes="You 193.00, Sara 193.00, Harsh 193.00" data-cost="579.00">Groceries: $579 (Y, S, H) - Y</button>
+        <button aria-pressed="false" data-paid="Riya" data-owes="Riya 32.25, You 32.25" data-cost="64.50">Uber to airport: $64.50 (R, Y) - R</button>
+        <button aria-pressed="false" data-paid="You" data-owes="Riya 21.25, You 21.25, Harsh 21.25, Sara 21.25" data-cost="85.00">Internet: $85 (R, Y, H, S) - Y</button>
+        <button aria-pressed="false" data-paid="Sara" data-owes="You 18.00, Sara 18.00, Harsh 18.00, Riya 18.00" data-cost="72.00">Movie night: $72 (Y, S, H, R) - S</button>
+        <button aria-pressed="false" data-paid="Riya" data-owes="Riya 82.80, You 82.80, Sara 82.80" data-cost="248.40">Costco: $248.40 (R, Y, S) - R</button>
+        <button aria-pressed="false" data-paid="Harsh" data-owes="Riya 33.15, You 33.15, Harsh 33.15, Sara 33.15" data-cost="132.60">Electricity: $132.60 (R, Y, H, S) - H</button>
+        <button aria-pressed="false" data-paid="You" data-owes="Riya 30.00, You 30.00, Harsh 30.00" data-cost="90.00">Birthday gift: $90 (R, Y, H) - Y</button>
+        <button aria-pressed="false" data-paid="You" data-owes="Sara 38.20" data-cost="38.20">Pharmacy: $38.20 (S) - Y</button>
+        <button aria-pressed="false" data-paid="Harsh" data-owes="You 36.67, Harsh 36.67, Sara 36.66" data-cost="110.00">Gas for the trip: $110 (Y, H, S) - H</button>
+        <button aria-pressed="false" data-paid="Harsh" data-owes="You 28.38, Harsh 28.37" data-cost="56.75">Thai takeout: $56.75 (Y, H) - H</button>
+        <button aria-pressed="false" data-paid="Sara" data-owes="Riya 11.25, You 11.25, Harsh 11.25, Sara 11.25" data-cost="45.00">Cleaning: $45 (R, Y, H, S) - S</button>
+      </div>
+
+      <div class="result">
+        <div id="bill" aria-live="polite" style="scroll-margin:24px">
+          <p class="bill"><span id="name">Italian Restaurant</span><span class="num" id="cost">$367.00</span></p>
+          <p class="mute" id="paid">Harsh paid. Split between 3 people.</p>
+          <ul class="rows" id="rows" style="margin-top:18px">
+            <li><span>Riya</span><span class="num">$122.34</span></li>
+            <li><span>You</span><span class="num">$122.33</span></li>
+            <li><span>Harsh</span><span class="num">$122.33</span></li>
+          </ul>
+        </div>
+        <div class="after">
+          <h3>After all 12 bills, $1,888.45</h3>
+          <dl>
+            <div><dt>You owe Riya</dt><dd class="num">$63.80</dd></div>
+            <div><dt>Harsh owes you</dt><dd class="num">$23.72</dd></div>
+            <div><dt>Sara owes you</dt><dd class="num">$223.20</dd></div>
+          </dl>
+        </div>
+      </div>
+    </div>
+    <p class="hint">Choose a line in the note to see how it is split. The brackets show who shares a bill, and the last letter is who paid. The people and amounts are invented.</p>
+  </div>
+
+  <section>
+    <div class="wrap split">
+      <div>
+        <h2>You check it once</h2>
+        <p class="mute">Not a dozen forms. One preview for the whole note, up to 50 expenses.</p>
+      </div>
+      <div>
+        <ol class="steps">
+          <li><div><h3>Send the note</h3><p>Handwritten or typed, in your own style. Explain the initials once and it can remember them.</p></div></li>
+          <li><div><h3>Read the preview</h3><p>See who paid and what each person owes. Nothing is saved yet.</p></div></li>
+          <li><div><h3>Save or decline</h3><p>A dialog shows every detail. In apps that support it, the server asks you directly, so the AI can't answer for you.</p></div></li>
+          <li><div><h3>Change your mind</h3><p>Fix one bill, or undo the whole note. You approve that too.</p></div></li>
+        </ol>
+        <details>
+          <summary>Watch the whole example</summary>
+          <img src="demo.gif" loading="lazy" alt="A note with 12 bills is sent to an AI app, the initials are explained, a dialog shows all 12 expenses with Decline and Save, and the balances appear in Splitwise.">
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <section id="safety">
+    <div class="wrap split">
+      <div>
+        <h2>Built for when the AI gets it wrong</h2>
+        <p class="mute">These are other people's debts, so the server doesn't rely on the model being careful.</p>
+      </div>
+      <dl class="checks">
+        <div><dt>Describing a save wrongly</dt><dd>The approval text comes from the server. If the AI changes one amount in it, nothing is saved.</dd></div>
+        <div><dt>Adding up badly</dt><dd>Code does the splitting, with exact decimals. Shares that don't match the bill are refused.</dd></div>
+        <div><dt>Guessing who you mean</dt><dd>If a name fits two friends, the server refuses it and asks which one.</dd></div>
+        <div><dt>Saving twice</dt><dd>A preview works once, and a save is never retried. Bills that look already entered are pointed out.</dd></div>
+        <div><dt>Overwriting someone's edit</dt><dd>If a friend changed an expense after your preview, your change is refused.</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap split">
+      <div>
+        <h2>Tested with real models</h2>
+        <p class="mute">19 tasks, three runs each, graded on what was saved and not on how the answer sounded.</p>
+      </div>
+      <div>
+        <table>
+          <thead><tr><th scope="col">Model</th><th scope="col">Runs passed</th><th scope="col">This 12-line note</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Claude Haiku 5.5</th><td class="num">57 of 57</td><td class="num">3 of 3</td></tr>
+            <tr><th scope="row">Claude Sonnet 5.6</th><td class="num">56 of 57</td><td class="num">3 of 3</td></tr>
+          </tbody>
+        </table>
+        <p class="fine">In the one failed run, the split was right but the model asked again instead of saving. The tests use a fake Splitwise and neat notes. Real handwriting is harder to read, so always check the preview. <a href="https://github.com/yashspatel/splitwise-mcp-server/tree/main/evals">See the tasks and results</a></p>
+      </div>
+    </div>
+  </section>
+
+  <section id="setup">
+    <div class="wrap split">
+      <div>
+        <h2>Set it up</h2>
+        <p class="mute">Free, open source and on your own computer. Your key is sent only to Splitwise. What the tools return goes to the AI app you use.</p>
+        <p class="mute">You need <a href="https://git-scm.com/downloads">Git</a>, <a href="https://docs.astral.sh/uv/getting-started/installation/">uv</a> and an AI app that supports MCP.</p>
+      </div>
+      <div class="setup">
+        <div>
+          <h3>1. Get your Splitwise API key</h3>
+          <p class="mute">Register an application at <a href="https://secure.splitwise.com/apps">secure.splitwise.com/apps</a>, then create an API key on its page.</p>
+        </div>
+        <div>
+          <h3>2. Connect Claude Desktop</h3>
+          <p class="mute">Go to Settings > Developer > Edit Config, add this with your key, then restart the app.</p>
+          <div class="code"><button class="copy">Copy</button><pre tabindex="0">{
+  "mcpServers": {
+    "splitwise": {
+      "command": "uvx",
+      "args": ["--from", "git+https://github.com/yashspatel/splitwise-mcp-server", "splitwise-mcp"],
+      "env": { "SPLITWISE_API_KEY": "PASTE_YOUR_SPLITWISE_API_KEY_HERE" }
+    }
+  }
+}</pre></div>
+          <details>
+            <summary>Use Claude Code instead</summary>
+            <div class="code"><button class="copy">Copy</button><pre tabindex="0">claude mcp add splitwise --env SPLITWISE_API_KEY=PASTE_YOUR_KEY -- uvx --from git+https://github.com/yashspatel/splitwise-mcp-server splitwise-mcp</pre></div>
+          </details>
+        </div>
+        <div>
+          <h3>3. Ask “Who am I on Splitwise?”</h3>
+          <p class="mute">If you see your name, send your note. For other apps and help, see the <a href="https://github.com/yashspatel/splitwise-mcp-server#set-it-up">full guide</a>.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>Made by <a href="https://www.yashpatel.work/">Yash Patel</a>. MIT license.</p>
+    <p>An unofficial project, not affiliated with Splitwise.</p>
+  </div>
+</footer>
+
+<script>
+const $ = (id) => document.getElementById(id);
+$("note").addEventListener("click", (event) => {
+  const line = event.target.closest("button");
+  if (!line) return;
+  for (const other of $("note").querySelectorAll("button")) other.setAttribute("aria-pressed", other === line);
+  const shares = line.dataset.owes.split(", ").map((share) => share.split(" "));
+  $("name").textContent = line.textContent.split(":")[0];
+  $("cost").textContent = "$" + line.dataset.cost;
+  $("paid").textContent = line.dataset.paid + " paid. " +
+    (shares.length > 1 ? `Split between ${shares.length} people.` : `It was all for ${shares[0][0]}.`);
+  $("rows").replaceChildren(...shares.map(([person, amount]) => {
+    const row = document.createElement("li");
+    const value = document.createElement("span");
+    value.className = "num";
+    value.textContent = "$" + amount;
+    row.append(person, value);
+    return row;
+  }));
+  // On small screens the result can be out of sight.
+  $("bill").scrollIntoView({ block: "nearest" });
+});
+for (const button of document.querySelectorAll(".copy")) {
+  button.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(button.nextElementSibling.textContent);
+      button.textContent = "Copied";
+    } catch {
+      getSelection().selectAllChildren(button.nextElementSibling);
+      button.textContent = "Press Ctrl+C";
+    }
+    setTimeout(() => { button.textContent = "Copy"; }, 2000);
+  });
+}
+</script>
+</body>
+</html>
